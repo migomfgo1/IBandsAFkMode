@@ -1,10 +1,8 @@
 import AVFoundation
-import ActivityKit
 import Flutter
 import SwiftData
 import UIKit
 import UserNotifications
-import WidgetKit
 
 @Model final class SavedLobby {
   var payload: String
@@ -16,7 +14,6 @@ import WidgetKit
   private var database: ModelContainer?
   private var channel: FlutterMethodChannel?
   private let speech = AVSpeechSynthesizer()
-  private var activityTask: Task<Void, Never>?
   private var snapshot: [String: Any] = [:]
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
@@ -24,11 +21,8 @@ import WidgetKit
     channel = FlutterMethodChannel(
       name: "afk/lobby", binaryMessenger: engineBridge.applicationRegistrar.messenger())
     channel?.setMethodCallHandler { [weak self] call, result in self?.handle(call, result) }
-    NotificationCenter.default.addObserver(
-      self, selector: #selector(signal), name: LobbyGroup.action, object: nil)
     UNUserNotificationCenter.current().delegate = self
   }
-  @objc private func signal() { channel?.invokeMethod("action", arguments: nil) }
   private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
     do {
       switch call.method {
@@ -49,18 +43,9 @@ import WidgetKit
         }
         if let existing { existing.payload = json } else { ctx.insert(SavedLobby(json)) }
         try ctx.save()
-        let keys = ["water", "goal", "done", "total", "remaining", "day"]
-        if keys.contains(where: { String(describing: m[$0]) != String(describing: snapshot[$0]) }) {
-          for k in keys { LobbyGroup.store.set(m[k], forKey: k) }
-          WidgetCenter.shared.reloadAllTimelines()
-        }
-        syncSystem(m)
+        schedule(m)
         snapshot = m
         result(nil)
-      case "consume":
-        let list = LobbyGroup.store.stringArray(forKey: "pending") ?? []
-        LobbyGroup.store.removeObject(forKey: "pending")
-        result(list)
       case "notifications":
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) {
           [weak self] granted, _ in
@@ -119,31 +104,5 @@ import WidgetKit
         identifier: id, content: content,
         trigger: UNTimeIntervalNotificationTrigger(
           timeInterval: max(1, deadline - Date.now.timeIntervalSince1970), repeats: false)))
-  }
-  private func syncSystem(_ m: [String: Any]) {
-    schedule(m)
-    let previous = activityTask
-    activityTask = Task { @MainActor in
-      await previous?.value
-      let active = Activity<LobbyActivity>.activities
-      guard m["live"] as? Bool == true, m["running"] as? Bool == true,
-        ActivityAuthorizationInfo().areActivitiesEnabled, let end = m["deadline"] as? Double,
-        let start = m["started"] as? Double
-      else {
-        for a in active { await a.end(nil, dismissalPolicy: .immediate) }
-        return
-      }
-      let s = LobbyActivity.ContentState(
-        name: m["name"] as? String ?? "Nova", mode: m["mode"] as? String ?? "Ranked",
-        start: Date(timeIntervalSince1970: start), deadline: Date(timeIntervalSince1970: end),
-        message: m["message"] as? String ?? "")
-      let content = ActivityContent(state: s, staleDate: s.deadline)
-      if let a = active.first {
-        if a.content.state != s { await a.update(content) }
-      } else {
-        _ = try? Activity.request(
-          attributes: LobbyActivity(title: "IB and S Afk Mode"), content: content, pushType: nil)
-      }
-    }
   }
 }

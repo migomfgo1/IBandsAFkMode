@@ -140,14 +140,4 @@ class GameBloc extends Bloc<GameEvent, Game> {
 
   void setNote(String date, String note) =>
       _update((g) => g.setNote(date, note));
-  void consume(List<dynamic> actions) {
-    if (actions.isEmpty) return;
-    _update((g) {
-      if (!g.ready) return;
-      for (final action in actions) {
-        if (action == 'break') g.beginBreak();
-        if (action == 'water' && g.q[0] < g.goal) g.logQuest(0, undo: false);
-      }
-    });
-  }
 }

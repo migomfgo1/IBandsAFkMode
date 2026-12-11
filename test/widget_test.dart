@@ -77,14 +77,12 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     String stored = '{"ready":true}';
-    Map<dynamic, dynamic> snapshot = {};
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(bridge, (call) async {
           if (call.method == 'load') return stored;
           if (call.method == 'takePhoto') return 'captured.jpg';
           if (call.method == 'save') {
-            snapshot = call.arguments;
-            stored = snapshot['state'];
+            stored = call.arguments['state'];
           }
           if (call.method == 'consume') return [];
           return null;
@@ -122,9 +120,8 @@ void main() {
     expect(find.text('1/2'), findsOneWidget);
     await tester.tap(find.text('Take a walk'));
     await tester.pumpAndSettle();
-    expect(snapshot['total'], 6);
-    expect(snapshot['done'], 1);
-    expect(snapshot['remaining'], isNot(contains('Take a walk')));
+    expect(find.text('2/2'), findsNothing);
+    expect(find.textContaining('1 of 6 done'), findsOneWidget);
     expect(stored, contains('"xp":50'));
     await tester.pumpWidget(const SizedBox());
   });

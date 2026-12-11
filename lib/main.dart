@@ -136,26 +136,14 @@ class _LobbyState extends State<Lobby> with WidgetsBindingObserver {
     );
     if (migrated) save(g);
     setState(() {});
-    bridge.setMethodCallHandler((c) async {
-      if (c.method == 'action') await pending();
-    });
-    await pending();
-    if (!mounted) return;
     tick();
     ticker = Timer.periodic(const Duration(seconds: 1), (_) => tick());
-  }
-
-  Future<void> pending() async {
-    final actions = await native('consume');
-    if (!mounted || actions is! List || !g.ready) return;
-    bloc.consume(actions);
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (!loaded) return;
     if (state == AppLifecycleState.resumed) {
-      pending();
       tick();
       native('solid').then((v) {
         if (mounted) setState(() => solid = v == true);
@@ -168,7 +156,6 @@ class _LobbyState extends State<Lobby> with WidgetsBindingObserver {
     ticker?.cancel();
     if (loaded) bloc.close();
     WidgetsBinding.instance.removeObserver(this);
-    bridge.setMethodCallHandler(null);
     super.dispose();
   }
 
@@ -185,23 +172,14 @@ class _LobbyState extends State<Lobby> with WidgetsBindingObserver {
     final data = {
       'state': jsonEncode(g.data),
       'name': g.mate,
-      'mode': modes[g.mode],
       'deadline': g.now + g.left,
-      'started': g.now - g.elapsed,
-      'running': g.running,
-      'live': g.flag('live', true) && g.ready,
       'remind':
-          g.ready && g.running && !g.deferred && !g.breaking && g.left > 0,
-      'message': message(g),
-      'water': g.q[0],
-      'goal': g.goal,
-      'done': g.completed(g.today),
-      'total': g.questCount,
-      'remaining': List.generate(g.questCount, (i) => i)
-          .where((i) => g.q[i] < g.target(i))
-          .map((i) => g.questName(i))
-          .join(', '),
-      'day': g.today,
+          g.flag('breakNotifications', true) &&
+          g.ready &&
+          g.running &&
+          !g.deferred &&
+          !g.breaking &&
+          g.left > 0,
     };
     native('save', data);
   }
@@ -672,9 +650,9 @@ class _LobbyState extends State<Lobby> with WidgetsBindingObserver {
       ),
     bubble(message(g)),
     toggle(
-      'Live Activity',
-      'Break timer in the Dynamic Island',
-      'live',
+      'Break notifications',
+      'Notify me when it’s time for a break.',
+      'breakNotifications',
       initial: true,
     ),
     ExpansionTile(

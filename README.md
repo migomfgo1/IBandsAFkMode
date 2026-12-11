@@ -11,7 +11,7 @@ flutter pub get
 flutter run
 ```
 
-For installation on hardware, select your Apple development team for Runner and AFKWidgets. Both targets use the same App Group. If you change the bundle identifiers, update the group identifier in both entitlements files and LobbyActivity.swift.
+For App Store distribution, sign Runner with the provisioning profile for its bundle identifier.
 
 ## Screen previews
 
